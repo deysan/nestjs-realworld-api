@@ -5,6 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
 import { CreateUserDto } from './dto/createUser.dto.js';
 import { LoginUserDto } from './dto/loginUser.dto.js';
+import type { JwtPayload } from './types/jwtPayload.interface.js';
 import type { UserResponse } from './types/userResponse.interface.js';
 import { UserEntity } from './user.entity.js';
 
@@ -87,12 +88,17 @@ export class UserService {
     }
   }
 
+  async findById(id: number): Promise<UserEntity | null> {
+    return await this.userRepository.findOne({ where: { id } });
+  }
+
   generateJwt(user: UserEntity): string {
-    return this.jwtService.sign({
+    const payload: JwtPayload = {
       id: user.id,
       username: user.username,
       email: user.email,
-    });
+    };
+    return this.jwtService.sign(payload);
   }
 
   buildUserResponse(user: UserEntity): UserResponse {

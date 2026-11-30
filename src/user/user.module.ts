@@ -18,5 +18,7 @@ import { UserService } from './user.service.js';
   ],
   controllers: [UserController],
   providers: [UserService],
+  // AuthMiddleware is applied in AppModule and needs both of these there.
+  exports: [UserService, JwtModule],
 })
 export class UserModule {}

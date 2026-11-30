@@ -1,4 +1,11 @@
-import { HttpStatus, Module, ValidationPipe } from '@nestjs/common';
+import {
+  HttpStatus,
+  MiddlewareConsumer,
+  Module,
+  NestModule,
+  RequestMethod,
+  ValidationPipe,
+} from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_PIPE } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -6,6 +13,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { typeOrmConfig } from './config/typeorm.config.js';
 import { TagModule } from './tag/tag.module.js';
+import { AuthMiddleware } from './user/middlewares/auth.middleware.js';
 import { UserModule } from './user/user.module.js';
 
 @Module({
@@ -34,4 +42,12 @@ import { UserModule } from './user/user.module.js';
     },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    // '{*splat}' matches every path, including '/'. Since Nest 11 wildcards
+    // are named (path-to-regexp v8), so the old '*' style is not used.
+    consumer
+      .apply(AuthMiddleware)
+      .forRoutes({ path: '{*splat}', method: RequestMethod.ALL });
+  }
+}

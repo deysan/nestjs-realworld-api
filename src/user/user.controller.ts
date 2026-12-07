@@ -5,11 +5,12 @@ import {
   HttpCode,
   HttpStatus,
   Post,
-  UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import { User } from './decorators/user.decorator.js';
 import { CreateUserDto } from './dto/createUser.dto.js';
 import { LoginUserDto } from './dto/loginUser.dto.js';
+import { AuthGuard } from './guards/auth.guard.js';
 import type { UserResponse } from './types/userResponse.interface.js';
 import { UserEntity } from './user.entity.js';
 import { UserService } from './user.service.js';
@@ -35,11 +36,9 @@ export class UserController {
   }
 
   @Get('user')
-  async currentUser(@User() user: UserEntity | null): Promise<UserResponse> {
-    // @User() gives null when the token is missing or invalid.
-    if (!user) {
-      throw new UnauthorizedException('Not authorized');
-    }
+  // AuthGuard answers 401 without a valid token, so user is never null here.
+  @UseGuards(AuthGuard)
+  async currentUser(@User() user: UserEntity): Promise<UserResponse> {
     return this.userService.buildUserResponse(user);
   }
 }

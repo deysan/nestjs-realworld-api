@@ -5,11 +5,13 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Put,
   UseGuards,
 } from '@nestjs/common';
 import { User } from './decorators/user.decorator.js';
 import { CreateUserDto } from './dto/createUser.dto.js';
 import { LoginUserDto } from './dto/loginUser.dto.js';
+import { UpdateUserDto } from './dto/updateUser.dto.js';
 import { AuthGuard } from './guards/auth.guard.js';
 import type { UserResponse } from './types/userResponse.interface.js';
 import { UserEntity } from './user.entity.js';
@@ -39,6 +41,19 @@ export class UserController {
   // AuthGuard answers 401 without a valid token, so user is never null here.
   @UseGuards(AuthGuard)
   async currentUser(@User() user: UserEntity): Promise<UserResponse> {
+    return this.userService.buildUserResponse(user);
+  }
+
+  @Put('user')
+  @UseGuards(AuthGuard)
+  async updateCurrentUser(
+    @User('id') currentUserId: number,
+    @Body('user') updateUserDto: UpdateUserDto,
+  ): Promise<UserResponse> {
+    const user = await this.userService.updateUser(
+      currentUserId,
+      updateUserDto,
+    );
     return this.userService.buildUserResponse(user);
   }
 }

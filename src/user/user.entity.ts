@@ -1,6 +1,9 @@
 import { hash } from 'bcrypt';
 import { BeforeInsert, Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
+// bcrypt cost: used when hashing on sign-up and on password change.
+export const PASSWORD_SALT_ROUNDS = 10;
+
 @Entity({ name: 'users' })
 export class UserEntity {
   @PrimaryGeneratedColumn()
@@ -24,6 +27,6 @@ export class UserEntity {
 
   @BeforeInsert()
   async hashPassword(): Promise<void> {
-    this.password = await hash(this.password, 10);
+    this.password = await hash(this.password, PASSWORD_SALT_ROUNDS);
   }
 }

@@ -5,13 +5,13 @@ import {
   HttpCode,
   HttpStatus,
   Post,
-  Req,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { ExpressRequest } from '../types/expressRequest.interface.js';
+import { User } from './decorators/user.decorator.js';
 import { CreateUserDto } from './dto/createUser.dto.js';
 import { LoginUserDto } from './dto/loginUser.dto.js';
 import type { UserResponse } from './types/userResponse.interface.js';
+import { UserEntity } from './user.entity.js';
 import { UserService } from './user.service.js';
 
 @Controller()
@@ -35,11 +35,11 @@ export class UserController {
   }
 
   @Get('user')
-  async currentUser(@Req() request: ExpressRequest): Promise<UserResponse> {
-    // AuthMiddleware sets user to null when the token is missing or invalid.
-    if (!request.user) {
+  async currentUser(@User() user: UserEntity | null): Promise<UserResponse> {
+    // @User() gives null when the token is missing or invalid.
+    if (!user) {
       throw new UnauthorizedException('Not authorized');
     }
-    return this.userService.buildUserResponse(request.user);
+    return this.userService.buildUserResponse(user);
   }
 }

@@ -1,7 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import slugify from 'slugify';
-import { Repository } from 'typeorm';
+import { DeleteResult, Repository } from 'typeorm';
 import { UserEntity } from '../user/user.entity.js';
 import { ArticleEntity } from './article.entity.js';
 import { CreateArticleDto } from './dto/createArticle.dto.js';
@@ -45,6 +49,21 @@ export class ArticleService {
     }
 
     return article;
+  }
+
+  async deleteArticle(
+    slug: string,
+    currentUserId: number,
+  ): Promise<DeleteResult> {
+    // 404 when there is no such article; also loads its author for the check.
+    const article = await this.findBySlug(slug);
+
+    if (article.author.id !== currentUserId) {
+      // Signed in, but not the author: 403, not 401.
+      throw new ForbiddenException('You are not an author');
+    }
+
+    return await this.articleRepository.delete({ slug });
   }
 
   /**

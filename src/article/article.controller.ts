@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { DeleteResult } from 'typeorm';
 import { User } from '../user/decorators/user.decorator.js';
 import { AuthGuard } from '../user/guards/auth.guard.js';
 import { UserEntity } from '../user/user.entity.js';
@@ -31,5 +40,14 @@ export class ArticleController {
   ): Promise<ArticleResponse> {
     const article = await this.articleService.findBySlug(slug);
     return this.articleService.buildArticleResponse(article);
+  }
+
+  @Delete(':slug')
+  @UseGuards(AuthGuard)
+  async deleteArticle(
+    @User('id') currentUserId: number,
+    @Param('slug') slug: string,
+  ): Promise<DeleteResult> {
+    return await this.articleService.deleteArticle(slug, currentUserId);
   }
 }

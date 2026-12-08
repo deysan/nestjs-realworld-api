@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import slugify from 'slugify';
 import { Repository } from 'typeorm';
 import { UserEntity } from '../user/user.entity.js';
 import { ArticleEntity } from './article.entity.js';
@@ -25,12 +26,27 @@ export class ArticleService {
       article.tagList = [];
     }
 
-    // Temporary: the next lesson builds the slug from the title.
-    article.slug = 'foo';
+    article.slug = this.getSlug(createArticleDto.title);
     // TypeORM saves only author.id into the "authorId" column.
     article.author = currentUser;
 
     return await this.articleRepository.save(article);
+  }
+
+  /**
+   * "How to train your dragon" -> "how-to-train-your-dragon-k3x9qz".
+   * The random suffix keeps slugs of articles with the same title apart.
+   */
+  private getSlug(title: string): string {
+    // strict drops characters that are not letters, digits or spaces,
+    // so ":" or "!" from the title never end up in the URL.
+    const base = slugify(title, { lower: true, strict: true });
+    // A random number below 36^6, written in base 36: up to 6 characters.
+    // Math.floor, not `| 0`: 36^6 is above 2^31, and `| 0` would turn some
+    // of these numbers negative, giving a suffix like "-z96h9p".
+    const suffix = Math.floor(Math.random() * 36 ** 6).toString(36);
+    // A title of only emoji or punctuation slugifies to "".
+    return base ? `${base}-${suffix}` : suffix;
   }
 
   buildArticleResponse(article: ArticleEntity): ArticleResponse {

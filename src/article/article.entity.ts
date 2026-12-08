@@ -2,6 +2,7 @@ import {
   BeforeUpdate,
   Column,
   Entity,
+  ManyToMany,
   ManyToOne,
   PrimaryGeneratedColumn,
   type Relation,
@@ -36,6 +37,8 @@ export class ArticleEntity {
   @Column('simple-array')
   tagList: string[];
 
+  // Kept in step with the join table by favorite/unfavorite, so lists can
+  // show it without counting rows for every article.
   @Column({ default: 0 })
   favoritesCount: number;
 
@@ -52,4 +55,9 @@ export class ArticleEntity {
   // Not loaded by default: a query asks for it with relations: { author: true }.
   @ManyToOne(() => UserEntity, (user) => user.articles)
   author: Relation<UserEntity>;
+
+  // The other side of UserEntity.favorites: users who liked this article.
+  // No column and no table of its own; lets queries join from an article.
+  @ManyToMany(() => UserEntity, (user) => user.favorites)
+  favoritedBy: Relation<UserEntity[]>;
 }

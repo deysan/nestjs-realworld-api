@@ -3,9 +3,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import slugify from 'slugify';
-import { DeleteResult, Repository } from 'typeorm';
+import { DataSource, DeleteResult, In, Repository } from 'typeorm';
 import { UserEntity } from '../user/user.entity.js';
 import { ArticleEntity } from './article.entity.js';
 import { CreateArticleDto } from './dto/createArticle.dto.js';
@@ -24,9 +24,16 @@ export class ArticleService {
   constructor(
     @InjectRepository(ArticleEntity)
     private readonly articleRepository: Repository<ArticleEntity>,
+    @InjectRepository(UserEntity)
+    private readonly userRepository: Repository<UserEntity>,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
   ) {}
 
-  async findAll(query: ListArticlesQueryDto): Promise<ArticlesResponse> {
+  async findAll(
+    query: ListArticlesQueryDto,
+    currentUserId: number | null,
+  ): Promise<ArticlesResponse> {
     // find() cannot express "tag is one of tagList", so this list is built
     // with the query builder. "articles" and "author" are the SQL aliases.
     const queryBuilder = this.articleRepository
@@ -51,6 +58,17 @@ export class ArticleService {
       });
     }
 
+    if (query.favorited) {
+      // Only articles that this username liked. innerJoin (not ...AndSelect):
+      // the users are needed for the condition, not in the result.
+      queryBuilder.innerJoin(
+        'articles.favoritedBy',
+        'favoritedBy',
+        'favoritedBy.username = :favorited',
+        { favorited: query.favorited },
+      );
+    }
+
     queryBuilder
       .take(query.limit ?? DEFAULT_LIMIT)
       .skip(query.offset ?? DEFAULT_OFFSET);
@@ -59,9 +77,18 @@ export class ArticleService {
     // matches the filters (limit and offset are left out of the count).
     const [articles, articlesCount] = await queryBuilder.getManyAndCount();
 
+    // One query for the whole page, not one per article.
+    const favoritedIds = await this.getFavoritedIds(
+      articles.map((article) => article.id),
+      currentUserId,
+    );
+
     return {
       articles: articles.map((article) => {
-        const { body: _body, ...listItem } = this.toArticle(article);
+        const { body: _body, ...listItem } = this.toArticle(
+          article,
+          favoritedIds.has(article.id),
+        );
         return listItem;
       }),
       articlesCount,
@@ -147,6 +174,96 @@ export class ArticleService {
     return await this.articleRepository.save(article);
   }
 
+  async favoriteArticle(
+    slug: string,
+    currentUserId: number,
+  ): Promise<ArticleEntity> {
+    const article = await this.findBySlug(slug);
+
+    // Liking twice changes nothing: the count must not grow.
+    if (await this.isFavorited(article.id, currentUserId)) {
+      return article;
+    }
+
+    // Both writes or neither: the count never drifts from the join table.
+    await this.dataSource.transaction(async (manager) => {
+      // INSERT INTO users_favorites_articles ("usersId", "articlesId").
+      await manager
+        .createQueryBuilder()
+        .relation(UserEntity, 'favorites')
+        .of(currentUserId)
+        .add(article.id);
+      // UPDATE ... SET "favoritesCount" = "favoritesCount" + 1: done in the
+      // database, so two likes at the same time both count.
+      await manager.increment(
+        ArticleEntity,
+        { id: article.id },
+        'favoritesCount',
+        1,
+      );
+    });
+
+    article.favoritesCount += 1;
+    return article;
+  }
+
+  async unfavoriteArticle(
+    slug: string,
+    currentUserId: number,
+  ): Promise<ArticleEntity> {
+    const article = await this.findBySlug(slug);
+
+    if (!(await this.isFavorited(article.id, currentUserId))) {
+      return article;
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager
+        .createQueryBuilder()
+        .relation(UserEntity, 'favorites')
+        .of(currentUserId)
+        .remove(article.id);
+      await manager.decrement(
+        ArticleEntity,
+        { id: article.id },
+        'favoritesCount',
+        1,
+      );
+    });
+
+    article.favoritesCount -= 1;
+    return article;
+  }
+
+  /** Whether this user liked this article. Anonymous users liked nothing. */
+  async isFavorited(
+    articleId: number,
+    currentUserId: number | null,
+  ): Promise<boolean> {
+    if (currentUserId === null) {
+      return false;
+    }
+    // Looks up one row of the join table.
+    return await this.userRepository.exists({
+      where: { id: currentUserId, favorites: { id: articleId } },
+    });
+  }
+
+  /** Which of these articles the user liked, in one query. */
+  private async getFavoritedIds(
+    articleIds: number[],
+    currentUserId: number | null,
+  ): Promise<Set<number>> {
+    if (currentUserId === null || articleIds.length === 0) {
+      return new Set();
+    }
+    const favorited = await this.articleRepository.find({
+      select: { id: true },
+      where: { id: In(articleIds), favoritedBy: { id: currentUserId } },
+    });
+    return new Set(favorited.map((article) => article.id));
+  }
+
   /**
    * "How to train your dragon" -> "how-to-train-your-dragon-k3x9qz".
    * The random suffix keeps slugs of articles with the same title apart.
@@ -163,12 +280,16 @@ export class ArticleService {
     return base ? `${base}-${suffix}` : suffix;
   }
 
-  buildArticleResponse(article: ArticleEntity): ArticleResponse {
-    return { article: this.toArticle(article) };
+  async buildArticleResponse(
+    article: ArticleEntity,
+    currentUserId: number | null,
+  ): Promise<ArticleResponse> {
+    const favorited = await this.isFavorited(article.id, currentUserId);
+    return { article: this.toArticle(article, favorited) };
   }
 
   // Entity -> the article shape of the API. The author must be loaded.
-  private toArticle(article: ArticleEntity): Article {
+  private toArticle(article: ArticleEntity, favorited: boolean): Article {
     return {
       slug: article.slug,
       title: article.title,
@@ -177,10 +298,11 @@ export class ArticleService {
       tagList: article.tagList,
       createdAt: article.createdAt,
       updatedAt: article.updatedAt,
-      // Favorites and follows come in later lessons.
-      favorited: false,
+      // Whether the current user liked it; false without a token.
+      favorited,
       favoritesCount: article.favoritesCount,
       // Only the public profile: never the author's email or id.
+      // following comes with profiles in a later lesson.
       author: {
         username: article.author.username,
         bio: article.author.bio,

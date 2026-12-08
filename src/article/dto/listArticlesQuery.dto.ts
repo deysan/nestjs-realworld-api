@@ -12,6 +12,11 @@ export class ListArticlesQueryDto {
   @IsString()
   readonly author?: string;
 
+  // Username of a user: only the articles they liked.
+  @IsOptional()
+  @IsString()
+  readonly favorited?: string;
+
   // Query values always arrive as strings; @Type turns "10" into 10
   // before @IsInt checks it.
   @IsOptional()

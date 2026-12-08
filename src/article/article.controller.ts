@@ -24,12 +24,13 @@ import type { ArticlesResponse } from './types/articlesResponse.interface.js';
 export class ArticleController {
   constructor(private readonly articleService: ArticleService) {}
 
-  // Public: the token is optional, the list is the same for everyone so far.
+  // Public: the token is optional. With it, "favorited" shows the user's likes.
   @Get()
   async findAll(
+    @User('id') currentUserId: number | null,
     @Query() query: ListArticlesQueryDto,
   ): Promise<ArticlesResponse> {
-    return await this.articleService.findAll(query);
+    return await this.articleService.findAll(query, currentUserId);
   }
 
   @Post()
@@ -43,16 +44,23 @@ export class ArticleController {
       currentUser,
       createArticleDto,
     );
-    return this.articleService.buildArticleResponse(article);
+    return await this.articleService.buildArticleResponse(
+      article,
+      currentUser.id,
+    );
   }
 
-  // Public: anyone can read an article, no token needed.
+  // Public: anyone can read an article, the token is optional.
   @Get(':slug')
   async getSingleArticle(
+    @User('id') currentUserId: number | null,
     @Param('slug') slug: string,
   ): Promise<ArticleResponse> {
     const article = await this.articleService.findBySlug(slug);
-    return this.articleService.buildArticleResponse(article);
+    return await this.articleService.buildArticleResponse(
+      article,
+      currentUserId,
+    );
   }
 
   @Delete(':slug')
@@ -76,6 +84,41 @@ export class ArticleController {
       updateArticleDto,
       currentUserId,
     );
-    return this.articleService.buildArticleResponse(article);
+    return await this.articleService.buildArticleResponse(
+      article,
+      currentUserId,
+    );
+  }
+
+  @Post(':slug/favorite')
+  @UseGuards(AuthGuard)
+  async favoriteArticle(
+    @User('id') currentUserId: number,
+    @Param('slug') slug: string,
+  ): Promise<ArticleResponse> {
+    const article = await this.articleService.favoriteArticle(
+      slug,
+      currentUserId,
+    );
+    return await this.articleService.buildArticleResponse(
+      article,
+      currentUserId,
+    );
+  }
+
+  @Delete(':slug/favorite')
+  @UseGuards(AuthGuard)
+  async unfavoriteArticle(
+    @User('id') currentUserId: number,
+    @Param('slug') slug: string,
+  ): Promise<ArticleResponse> {
+    const article = await this.articleService.unfavoriteArticle(
+      slug,
+      currentUserId,
+    );
+    return await this.articleService.buildArticleResponse(
+      article,
+      currentUserId,
+    );
   }
 }

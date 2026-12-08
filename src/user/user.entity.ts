@@ -3,6 +3,8 @@ import {
   BeforeInsert,
   Column,
   Entity,
+  JoinTable,
+  ManyToMany,
   OneToMany,
   PrimaryGeneratedColumn,
   type Relation,
@@ -37,6 +39,13 @@ export class UserEntity {
   // lives in "articles". Not loaded unless a query asks for it.
   @OneToMany(() => ArticleEntity, (article) => article.author)
   articles: Relation<ArticleEntity[]>;
+
+  // Articles this user liked. Many users <-> many articles, so the pairs live
+  // in a separate join table "users_favorites_articles" (usersId, articlesId).
+  // @JoinTable is on this side only: the user "owns" the relation.
+  @ManyToMany(() => ArticleEntity, (article) => article.favoritedBy)
+  @JoinTable()
+  favorites: Relation<ArticleEntity[]>;
 
   @BeforeInsert()
   async hashPassword(): Promise<void> {

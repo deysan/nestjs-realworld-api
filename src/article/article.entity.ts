@@ -13,7 +13,8 @@ export class ArticleEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column()
+  // GET /articles/:slug must find exactly one article.
+  @Column({ unique: true })
   slug: string;
 
   @Column()

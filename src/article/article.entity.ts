@@ -48,6 +48,9 @@ export class ArticleEntity {
   // Relation<> keeps TS from emitting UserEntity into decorator metadata:
   // article.entity and user.entity import each other, and in ESM that
   // would read UserEntity before its module has finished loading.
-  @ManyToOne(() => UserEntity, (user) => user.articles)
+  // eager: every find() of an article also loads its author (one JOIN),
+  // because the article response always shows the author's profile.
+  // Works with find/findOne only, not with createQueryBuilder.
+  @ManyToOne(() => UserEntity, (user) => user.articles, { eager: true })
   author: Relation<UserEntity>;
 }

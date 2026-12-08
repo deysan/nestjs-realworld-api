@@ -6,6 +6,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { DeleteResult } from 'typeorm';
@@ -14,12 +15,22 @@ import { AuthGuard } from '../user/guards/auth.guard.js';
 import { UserEntity } from '../user/user.entity.js';
 import { ArticleService } from './article.service.js';
 import { CreateArticleDto } from './dto/createArticle.dto.js';
+import { ListArticlesQueryDto } from './dto/listArticlesQuery.dto.js';
 import { UpdateArticleDto } from './dto/updateArticle.dto.js';
 import type { ArticleResponse } from './types/articleResponse.interface.js';
+import type { ArticlesResponse } from './types/articlesResponse.interface.js';
 
 @Controller('articles')
 export class ArticleController {
   constructor(private readonly articleService: ArticleService) {}
+
+  // Public: the token is optional, the list is the same for everyone so far.
+  @Get()
+  async findAll(
+    @Query() query: ListArticlesQueryDto,
+  ): Promise<ArticlesResponse> {
+    return await this.articleService.findAll(query);
+  }
 
   @Post()
   // Only a signed-in user can write an article; they become its author.

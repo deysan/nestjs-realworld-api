@@ -9,8 +9,15 @@ import { DeleteResult, Repository } from 'typeorm';
 import { UserEntity } from '../user/user.entity.js';
 import { ArticleEntity } from './article.entity.js';
 import { CreateArticleDto } from './dto/createArticle.dto.js';
+import { ListArticlesQueryDto } from './dto/listArticlesQuery.dto.js';
 import { UpdateArticleDto } from './dto/updateArticle.dto.js';
+import type { Article } from './types/article.type.js';
 import type { ArticleResponse } from './types/articleResponse.interface.js';
+import type { ArticlesResponse } from './types/articlesResponse.interface.js';
+
+// RealWorld spec defaults for GET /articles.
+const DEFAULT_LIMIT = 20;
+const DEFAULT_OFFSET = 0;
 
 @Injectable()
 export class ArticleService {
@@ -18,6 +25,48 @@ export class ArticleService {
     @InjectRepository(ArticleEntity)
     private readonly articleRepository: Repository<ArticleEntity>,
   ) {}
+
+  async findAll(query: ListArticlesQueryDto): Promise<ArticlesResponse> {
+    // find() cannot express "tag is one of tagList", so this list is built
+    // with the query builder. "articles" and "author" are the SQL aliases.
+    const queryBuilder = this.articleRepository
+      .createQueryBuilder('articles')
+      .leftJoinAndSelect('articles.author', 'author')
+      // Newest first.
+      .orderBy('articles.createdAt', 'DESC');
+
+    if (query.tag) {
+      // tagList is stored as "dragons,training": split it back into an array
+      // and match whole tags, so ?tag=dragon does not find "dragons".
+      queryBuilder.andWhere(
+        `:tag = ANY(string_to_array(articles.tagList, ','))`,
+        { tag: query.tag },
+      );
+    }
+
+    if (query.author) {
+      // An unknown username simply matches nothing: an empty list, not 404.
+      queryBuilder.andWhere('author.username = :author', {
+        author: query.author,
+      });
+    }
+
+    queryBuilder
+      .take(query.limit ?? DEFAULT_LIMIT)
+      .skip(query.offset ?? DEFAULT_OFFSET);
+
+    // Two queries: the page of articles, and COUNT(*) of every article that
+    // matches the filters (limit and offset are left out of the count).
+    const [articles, articlesCount] = await queryBuilder.getManyAndCount();
+
+    return {
+      articles: articles.map((article) => {
+        const { body: _body, ...listItem } = this.toArticle(article);
+        return listItem;
+      }),
+      articlesCount,
+    };
+  }
 
   async createArticle(
     currentUser: UserEntity,
@@ -115,25 +164,28 @@ export class ArticleService {
   }
 
   buildArticleResponse(article: ArticleEntity): ArticleResponse {
+    return { article: this.toArticle(article) };
+  }
+
+  // Entity -> the article shape of the API. The author must be loaded.
+  private toArticle(article: ArticleEntity): Article {
     return {
-      article: {
-        slug: article.slug,
-        title: article.title,
-        description: article.description,
-        body: article.body,
-        tagList: article.tagList,
-        createdAt: article.createdAt,
-        updatedAt: article.updatedAt,
-        // Favorites and follows come in later lessons.
-        favorited: false,
-        favoritesCount: article.favoritesCount,
-        // Only the public profile: never the author's email or id.
-        author: {
-          username: article.author.username,
-          bio: article.author.bio,
-          image: article.author.image,
-          following: false,
-        },
+      slug: article.slug,
+      title: article.title,
+      description: article.description,
+      body: article.body,
+      tagList: article.tagList,
+      createdAt: article.createdAt,
+      updatedAt: article.updatedAt,
+      // Favorites and follows come in later lessons.
+      favorited: false,
+      favoritesCount: article.favoritesCount,
+      // Only the public profile: never the author's email or id.
+      author: {
+        username: article.author.username,
+        bio: article.author.bio,
+        image: article.author.image,
+        following: false,
       },
     };
   }

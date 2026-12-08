@@ -9,6 +9,7 @@ import { DeleteResult, Repository } from 'typeorm';
 import { UserEntity } from '../user/user.entity.js';
 import { ArticleEntity } from './article.entity.js';
 import { CreateArticleDto } from './dto/createArticle.dto.js';
+import { UpdateArticleDto } from './dto/updateArticle.dto.js';
 import type { ArticleResponse } from './types/articleResponse.interface.js';
 
 @Injectable()
@@ -64,6 +65,37 @@ export class ArticleService {
     }
 
     return await this.articleRepository.delete({ slug });
+  }
+
+  async updateArticle(
+    slug: string,
+    updateArticleDto: UpdateArticleDto,
+    currentUserId: number,
+  ): Promise<ArticleEntity> {
+    // 404 when there is no such article; also loads its author for the check.
+    const article = await this.findBySlug(slug);
+
+    if (article.author.id !== currentUserId) {
+      throw new ForbiddenException('You are not an author');
+    }
+
+    // The DTO instance has every declared field as an own property, unsent ones
+    // set to undefined. Copy only sent ones, or Object.assign would set title
+    // to undefined and the NOT NULL column would fail on save.
+    const sentFields = Object.fromEntries(
+      Object.entries(updateArticleDto).filter(
+        ([, value]) => value !== undefined,
+      ),
+    );
+    Object.assign(article, sentFields);
+
+    // A new title gets a new slug, so the URL matches the title.
+    if (updateArticleDto.title !== undefined) {
+      article.slug = this.getSlug(updateArticleDto.title);
+    }
+
+    // save() runs @BeforeUpdate, which moves updatedAt forward.
+    return await this.articleRepository.save(article);
   }
 
   /**

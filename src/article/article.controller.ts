@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   Post,
+  Put,
   UseGuards,
 } from '@nestjs/common';
 import { DeleteResult } from 'typeorm';
@@ -13,6 +14,7 @@ import { AuthGuard } from '../user/guards/auth.guard.js';
 import { UserEntity } from '../user/user.entity.js';
 import { ArticleService } from './article.service.js';
 import { CreateArticleDto } from './dto/createArticle.dto.js';
+import { UpdateArticleDto } from './dto/updateArticle.dto.js';
 import type { ArticleResponse } from './types/articleResponse.interface.js';
 
 @Controller('articles')
@@ -49,5 +51,20 @@ export class ArticleController {
     @Param('slug') slug: string,
   ): Promise<DeleteResult> {
     return await this.articleService.deleteArticle(slug, currentUserId);
+  }
+
+  @Put(':slug')
+  @UseGuards(AuthGuard)
+  async updateArticle(
+    @User('id') currentUserId: number,
+    @Param('slug') slug: string,
+    @Body('article') updateArticleDto: UpdateArticleDto,
+  ): Promise<ArticleResponse> {
+    const article = await this.articleService.updateArticle(
+      slug,
+      updateArticleDto,
+      currentUserId,
+    );
+    return this.articleService.buildArticleResponse(article);
   }
 }

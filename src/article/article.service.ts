@@ -34,8 +34,11 @@ export class ArticleService {
   }
 
   async findBySlug(slug: string): Promise<ArticleEntity> {
-    // The author comes along thanks to eager: true on ArticleEntity.author.
-    const article = await this.articleRepository.findOne({ where: { slug } });
+    const article = await this.articleRepository.findOne({
+      where: { slug },
+      // JOIN users: the response shows the author's profile.
+      relations: { author: true },
+    });
 
     if (!article) {
       throw new NotFoundException('Article not found');

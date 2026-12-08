@@ -1,5 +1,13 @@
 import { hash } from 'bcrypt';
-import { BeforeInsert, Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  BeforeInsert,
+  Column,
+  Entity,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  type Relation,
+} from 'typeorm';
+import { ArticleEntity } from '../article/article.entity.js';
 
 // bcrypt cost: used when hashing on sign-up and on password change.
 export const PASSWORD_SALT_ROUNDS = 10;
@@ -24,6 +32,11 @@ export class UserEntity {
   // Never loaded by default: a query has to ask for the hash explicitly.
   @Column({ select: false })
   password: string;
+
+  // The other side of ArticleEntity.author: no column here, the foreign key
+  // lives in "articles". Not loaded unless a query asks for it.
+  @OneToMany(() => ArticleEntity, (article) => article.author)
+  articles: Relation<ArticleEntity[]>;
 
   @BeforeInsert()
   async hashPassword(): Promise<void> {

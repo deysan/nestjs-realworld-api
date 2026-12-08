@@ -1,4 +1,12 @@
-import { BeforeUpdate, Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  BeforeUpdate,
+  Column,
+  Entity,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  type Relation,
+} from 'typeorm';
+import { UserEntity } from '../user/user.entity.js';
 
 @Entity({ name: 'articles' })
 export class ArticleEntity {
@@ -35,4 +43,11 @@ export class ArticleEntity {
   updateTimestamp(): void {
     this.updatedAt = new Date();
   }
+
+  // Many articles -> one user. Adds the "authorId" column to "articles".
+  // Relation<> keeps TS from emitting UserEntity into decorator metadata:
+  // article.entity and user.entity import each other, and in ESM that
+  // would read UserEntity before its module has finished loading.
+  @ManyToOne(() => UserEntity, (user) => user.articles)
+  author: Relation<UserEntity>;
 }

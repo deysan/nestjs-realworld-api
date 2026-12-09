@@ -4,7 +4,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { UserEntity } from '../user/user.entity.js';
 import { FollowEntity } from './follow.entity.js';
 import type { ProfileResponse } from './types/profileResponse.interface.js';
@@ -79,7 +79,8 @@ export class ProfileService {
 
   // SELECT EXISTS (SELECT 1 FROM follows WHERE "followerId" = $1 AND "followingId" = $2)
   // The unique index on the pair answers this without reading the table.
-  private async isFollowing(
+  // Also used by ArticleService for the author of one article.
+  async isFollowing(
     currentUserId: number | null,
     userId: number,
   ): Promise<boolean> {
@@ -90,6 +91,27 @@ export class ProfileService {
       followerId: currentUserId,
       followingId: userId,
     });
+  }
+
+  /**
+   * Which of these users the current user follows, in one query:
+   * SELECT "followingId" FROM follows
+   *   WHERE "followerId" = $1 AND "followingId" IN ($2, $3, ...)
+   * For lists of articles: one query for the whole page, not one per author.
+   */
+  async getFollowingIds(
+    currentUserId: number | null,
+    userIds: number[],
+  ): Promise<Set<number>> {
+    // IN () with an empty list is an SQL error, so no query at all.
+    if (currentUserId === null || userIds.length === 0) {
+      return new Set();
+    }
+    const follows = await this.followRepository.find({
+      select: { followingId: true },
+      where: { followerId: currentUserId, followingId: In(userIds) },
+    });
+    return new Set(follows.map((follow) => follow.followingId));
   }
 
   private buildProfileResponse(

@@ -9,5 +9,7 @@ import { ProfileService } from './profile.service.js';
   imports: [TypeOrmModule.forFeature([UserEntity, FollowEntity])],
   controllers: [ProfileController],
   providers: [ProfileService],
+  // ArticleModule uses it for author.following.
+  exports: [ProfileService],
 })
 export class ProfileModule {}

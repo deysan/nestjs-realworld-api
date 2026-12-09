@@ -1,4 +1,11 @@
-import { Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { User } from '../user/decorators/user.decorator.js';
 import { AuthGuard } from '../user/guards/auth.guard.js';
 import { ProfileService } from './profile.service.js';

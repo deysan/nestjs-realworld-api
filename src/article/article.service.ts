@@ -5,17 +5,25 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import slugify from 'slugify';
-import { DataSource, DeleteResult, In, Repository } from 'typeorm';
+import {
+  DataSource,
+  DeleteResult,
+  In,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
+import { ProfileService } from '../profile/profile.service.js';
 import { UserEntity } from '../user/user.entity.js';
 import { ArticleEntity } from './article.entity.js';
 import { CreateArticleDto } from './dto/createArticle.dto.js';
 import { ListArticlesQueryDto } from './dto/listArticlesQuery.dto.js';
+import { PaginationQueryDto } from './dto/paginationQuery.dto.js';
 import { UpdateArticleDto } from './dto/updateArticle.dto.js';
 import type { Article } from './types/article.type.js';
 import type { ArticleResponse } from './types/articleResponse.interface.js';
 import type { ArticlesResponse } from './types/articlesResponse.interface.js';
 
-// RealWorld spec defaults for GET /articles.
+// RealWorld spec defaults for GET /articles and GET /articles/feed.
 const DEFAULT_LIMIT = 20;
 const DEFAULT_OFFSET = 0;
 
@@ -28,6 +36,7 @@ export class ArticleService {
     private readonly userRepository: Repository<UserEntity>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    private readonly profileService: ProfileService,
   ) {}
 
   async findAll(
@@ -69,9 +78,39 @@ export class ArticleService {
       );
     }
 
-    queryBuilder
-      .take(query.limit ?? DEFAULT_LIMIT)
-      .skip(query.offset ?? DEFAULT_OFFSET);
+    return await this.getArticlesPage(queryBuilder, query, currentUserId);
+  }
+
+  /** Articles by the users the current user follows, newest first. */
+  async getFeed(
+    currentUserId: number,
+    query: PaginationQueryDto,
+  ): Promise<ArticlesResponse> {
+    const queryBuilder = this.articleRepository
+      .createQueryBuilder('articles')
+      .leftJoinAndSelect('articles.author', 'author')
+      // WHERE author.id IN (ids of the users I follow). The inner SELECT
+      // reads the follows table; Postgres runs it as one query with the outer
+      // one. Following nobody: the inner SELECT is empty, so is the feed.
+      .where(
+        `author.id IN (
+          SELECT follows."followingId" FROM follows
+          WHERE follows."followerId" = :currentUserId
+        )`,
+        { currentUserId },
+      )
+      .orderBy('articles.createdAt', 'DESC');
+
+    return await this.getArticlesPage(queryBuilder, query, currentUserId);
+  }
+
+  /** Applies limit/offset, runs the query and builds the list response. */
+  private async getArticlesPage(
+    queryBuilder: SelectQueryBuilder<ArticleEntity>,
+    { limit, offset }: PaginationQueryDto,
+    currentUserId: number | null,
+  ): Promise<ArticlesResponse> {
+    queryBuilder.take(limit ?? DEFAULT_LIMIT).skip(offset ?? DEFAULT_OFFSET);
 
     // Two queries: the page of articles, and COUNT(*) of every article that
     // matches the filters (limit and offset are left out of the count).
@@ -82,12 +121,18 @@ export class ArticleService {
       articles.map((article) => article.id),
       currentUserId,
     );
+    // Same for the authors: whom of them the current user follows.
+    const followingIds = await this.profileService.getFollowingIds(
+      currentUserId,
+      articles.map((article) => article.author.id),
+    );
 
     return {
       articles: articles.map((article) => {
         const { body: _body, ...listItem } = this.toArticle(
           article,
           favoritedIds.has(article.id),
+          followingIds.has(article.author.id),
         );
         return listItem;
       }),
@@ -285,11 +330,19 @@ export class ArticleService {
     currentUserId: number | null,
   ): Promise<ArticleResponse> {
     const favorited = await this.isFavorited(article.id, currentUserId);
-    return { article: this.toArticle(article, favorited) };
+    const following = await this.profileService.isFollowing(
+      currentUserId,
+      article.author.id,
+    );
+    return { article: this.toArticle(article, favorited, following) };
   }
 
   // Entity -> the article shape of the API. The author must be loaded.
-  private toArticle(article: ArticleEntity, favorited: boolean): Article {
+  private toArticle(
+    article: ArticleEntity,
+    favorited: boolean,
+    following: boolean,
+  ): Article {
     return {
       slug: article.slug,
       title: article.title,
@@ -302,12 +355,12 @@ export class ArticleService {
       favorited,
       favoritesCount: article.favoritesCount,
       // Only the public profile: never the author's email or id.
-      // following comes with profiles in a later lesson.
       author: {
         username: article.author.username,
         bio: article.author.bio,
         image: article.author.image,
-        following: false,
+        // Whether the current user follows the author; false without a token.
+        following,
       },
     };
   }

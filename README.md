@@ -36,6 +36,7 @@ The app runs on http://localhost:3000.
 | --- | --- |
 | `npm run start:dev` | Start in watch mode |
 | `npm run build` | Compile to `dist/` |
+| `npm run db:seed` | Add demo users, tags and articles (password `password123`); safe to run again |
 | `npm run lint` | Lint the code |
 | `npm test` | Unit tests |
 | `npm run test:e2e` | End-to-end tests |

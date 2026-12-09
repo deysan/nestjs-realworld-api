@@ -28,7 +28,27 @@ npm install
 npm run start:dev
 ```
 
-The app runs on http://localhost:3000.
+The API runs on http://localhost:3000/api (e.g. `GET /api/tags`).
+
+### With Docker
+
+Copy `.env.example` to `.env`, fill in `DB_PASSWORD` and `JWT_SECRET`, then:
+
+```bash
+docker compose up --build
+```
+
+This starts PostgreSQL and the API; pending migrations run on startup.
+
+### Environment
+
+| Variable | Description |
+| --- | --- |
+| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | Local PostgreSQL connection |
+| `DATABASE_URL` | Alternative to `DB_*`: one connection string for hosted Postgres (add `?sslmode=require`) |
+| `JWT_SECRET` | Secret for signing tokens |
+| `CORS_ORIGIN` | Comma-separated frontend origins; unset = any origin |
+| `PORT` | HTTP port, default `3000` |
 
 ## Scripts
 

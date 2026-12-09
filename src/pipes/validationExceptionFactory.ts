@@ -5,8 +5,9 @@ export type ErrorsResponse = { errors: Record<string, string[]> };
 
 /**
  * Turns class-validator errors into the RealWorld error body:
- * { "errors": { "email": ["must be an email"] } }, status 422.
+ * { "errors": { "email": ["is invalid"] } }, status 422.
  * Passed to ValidationPipe as exceptionFactory.
+ * Spec: https://docs.realworld.show/specifications/backend/error-handling/
  */
 export function validationExceptionFactory(
   validationErrors: ValidationError[],
@@ -27,13 +28,7 @@ function collectErrors(
       : error.property;
 
     if (error.constraints) {
-      // class-validator writes "email must be an email"; RealWorld shows the
-      // field as the key, so the message drops the leading field name.
-      errors[path] = Object.values(error.constraints).map((message) =>
-        message.startsWith(`${error.property} `)
-          ? message.slice(error.property.length + 1)
-          : message,
-      );
+      errors[path] = [toRealWorldMessage(error.constraints)];
     }
 
     // Nested DTOs (@ValidateNested) report their errors as children.
@@ -41,4 +36,22 @@ function collectErrors(
       collectErrors(error.children, path, errors);
     }
   }
+}
+
+// Constraints that mean "the value is missing": undefined, null or "".
+const BLANK_CONSTRAINTS = new Set(['isNotEmpty', 'isDefined']);
+
+/**
+ * The RealWorld API tests check exact messages, not class-validator's
+ * ("should not be empty", "must be an email"):
+ * - "can't be blank": a required field is missing, null or empty;
+ * - "is invalid": the value has the wrong format or type.
+ * A missing field also fails its type check (e.g. isString), so
+ * "can't be blank" wins and the field gets one message.
+ */
+function toRealWorldMessage(constraints: Record<string, string>): string {
+  const failed = Object.keys(constraints);
+  return failed.some((name) => BLANK_CONSTRAINTS.has(name))
+    ? "can't be blank"
+    : 'is invalid';
 }

@@ -13,5 +13,7 @@ import { ArticleService } from './article.service.js';
   ],
   controllers: [ArticleController],
   providers: [ArticleService],
+  // CommentModule uses findBySlug: a comment needs an existing article.
+  exports: [ArticleService],
 })
 export class ArticleModule {}

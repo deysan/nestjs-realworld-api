@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import type { ErrorsResponse } from '../pipes/validationExceptionFactory.js';
 import { UserEntity } from '../user/user.entity.js';
 import { FollowEntity } from './follow.entity.js';
 import type { ProfileResponse } from './types/profileResponse.interface.js';
@@ -33,7 +34,9 @@ export class ProfileService {
   ): Promise<ProfileResponse> {
     const user = await this.findByUsername(username);
     if (user.id === currentUserId) {
-      throw new UnprocessableEntityException("You can't follow yourself");
+      throw new UnprocessableEntityException({
+        errors: { username: ["can't follow yourself"] },
+      } satisfies ErrorsResponse);
     }
 
     // INSERT INTO follows ("followerId", "followingId") VALUES ($1, $2)

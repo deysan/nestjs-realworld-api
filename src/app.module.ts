@@ -11,6 +11,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { ArticleModule } from './article/article.module.js';
+import { CommentModule } from './comment/comment.module.js';
 import { validationExceptionFactory } from './pipes/validationExceptionFactory.js';
 import { typeOrmConfig } from './config/typeorm.config.js';
 import { ProfileModule } from './profile/profile.module.js';
@@ -29,6 +30,7 @@ import { UserModule } from './user/user.module.js';
     UserModule,
     ArticleModule,
     ProfileModule,
+    CommentModule,
   ],
   controllers: [AppController],
   providers: [

@@ -13,6 +13,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { ArticleModule } from './article/article.module.js';
 import { typeOrmConfig } from './config/typeorm.config.js';
+import { ProfileModule } from './profile/profile.module.js';
 import { TagModule } from './tag/tag.module.js';
 import { AuthMiddleware } from './user/middlewares/auth.middleware.js';
 import { UserModule } from './user/user.module.js';
@@ -27,6 +28,7 @@ import { UserModule } from './user/user.module.js';
     TagModule,
     UserModule,
     ArticleModule,
+    ProfileModule,
   ],
   controllers: [AppController],
   providers: [

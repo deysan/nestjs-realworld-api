@@ -1,5 +1,4 @@
 import {
-  HttpStatus,
   MiddlewareConsumer,
   Module,
   NestModule,
@@ -12,6 +11,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { ArticleModule } from './article/article.module.js';
+import { validationExceptionFactory } from './pipes/validationExceptionFactory.js';
 import { typeOrmConfig } from './config/typeorm.config.js';
 import { ProfileModule } from './profile/profile.module.js';
 import { TagModule } from './tag/tag.module.js';
@@ -40,8 +40,9 @@ import { UserModule } from './user/user.module.js';
       useValue: new ValidationPipe({
         // Drop fields the DTO doesn't declare (e.g. "id" or "bio" in sign-up).
         whitelist: true,
-        // RealWorld answers validation errors with 422, not Nest's default 400.
-        errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY,
+        // RealWorld answers validation errors with 422 and
+        // { errors: { field: [messages] } }, not Nest's default 400 body.
+        exceptionFactory: validationExceptionFactory,
       }),
     },
   ],

@@ -7,6 +7,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, Not, QueryFailedError, Repository } from 'typeorm';
+import type { ErrorsResponse } from '../pipes/validationExceptionFactory.js';
 import { CreateUserDto } from './dto/createUser.dto.js';
 import { LoginUserDto } from './dto/loginUser.dto.js';
 import { UpdateUserDto } from './dto/updateUser.dto.js';
@@ -16,6 +17,10 @@ import { PASSWORD_SALT_ROUNDS, UserEntity } from './user.entity.js';
 
 // Postgres error code for a unique constraint violation.
 const UNIQUE_VIOLATION_CODE = '23505';
+
+const INVALID_CREDENTIALS: ErrorsResponse = {
+  errors: { 'email or password': ['is invalid'] },
+};
 
 @Injectable()
 export class UserService {
@@ -43,7 +48,7 @@ export class UserService {
       .getOne();
 
     if (!user) {
-      throw new UnprocessableEntityException('Credentials are not valid');
+      throw new UnprocessableEntityException(INVALID_CREDENTIALS);
     }
 
     const isPasswordCorrect = await compare(
@@ -53,7 +58,7 @@ export class UserService {
 
     if (!isPasswordCorrect) {
       // Same message as for an unknown email, so nobody can tell which emails exist.
-      throw new UnprocessableEntityException('Credentials are not valid');
+      throw new UnprocessableEntityException(INVALID_CREDENTIALS);
     }
 
     return user;
@@ -97,7 +102,10 @@ export class UserService {
         error instanceof QueryFailedError &&
         (error.driverError as { code?: string }).code === UNIQUE_VIOLATION_CODE
       ) {
-        throw new UnprocessableEntityException('Email or username are taken');
+        // The driver error doesn't say which column clashed, so both are named.
+        throw new UnprocessableEntityException({
+          errors: { 'email or username': ['has already been taken'] },
+        } satisfies ErrorsResponse);
       }
       throw error;
     }
@@ -125,15 +133,17 @@ export class UserService {
     // WHERE (email = $1 AND id <> $3) OR (username = $2 AND id <> $3)
     const existingUsers = await this.userRepository.find({ where });
 
-    const errors: string[] = [];
+    const errors: ErrorsResponse['errors'] = {};
     if (existingUsers.some((user) => user.email === email)) {
-      errors.push('Email is already taken');
+      errors.email = ['has already been taken'];
     }
     if (existingUsers.some((user) => user.username === username)) {
-      errors.push('Username is already taken');
+      errors.username = ['has already been taken'];
     }
-    if (errors.length > 0) {
-      throw new UnprocessableEntityException(errors);
+    if (Object.keys(errors).length > 0) {
+      throw new UnprocessableEntityException({
+        errors,
+      } satisfies ErrorsResponse);
     }
   }
 

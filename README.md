@@ -1,30 +1,63 @@
 # NestJS RealWorld API
 
-Pet project: a Medium-like blogging platform API (based on the [RealWorld](https://github.com/gothinkster/realworld) spec), built step by step while learning [NestJS](https://nestjs.com/).
+A backend for **Conduit**, a Medium-like blogging platform, built to the [RealWorld](https://docs.realworld.show/) spec with NestJS, TypeORM and PostgreSQL. Any RealWorld frontend can run on top of it.
 
-Built while going through the Udemy course *"NestJS: Building Real Project API From Scratch"*.
+It passes all 13 files of the official [RealWorld API test suite](https://github.com/realworld-apps/realworld/tree/main/specs/api/hurl).
+
+Started as a learning project for the Udemy course *"NestJS: Building Real Project API From Scratch"*, then finished past the course: comments, the RealWorld error format, Docker and the official tests.
 
 ## Stack
 
-- NestJS + TypeScript
-- (planned) PostgreSQL + TypeORM
-- (planned) JWT authentication
+- [NestJS](https://nestjs.com/) 12 (ESM) + TypeScript
+- PostgreSQL + [TypeORM](https://typeorm.io/), schema changed only through migrations
+- JWT authentication (`Authorization: Token <jwt>`)
+- Validation with `class-validator`; errors in the RealWorld format
+- Vitest, oxlint, Prettier
+- Docker and Docker Compose
 
-## Roadmap
+## Features
 
-- [x] Project setup
-- [ ] Database & config
-- [ ] Tags
-- [ ] Users: registration, login, auth middleware
-- [ ] Articles: CRUD, slugs
-- [ ] Favorites & feed
-- [ ] Profiles & follows
-- [ ] Comments
+- Users: sign up, sign in, read and update the current user
+- Profiles: view, follow and unfollow
+- Articles: create, read, update, delete; unique slugs; filters by tag, author and favorited user; pagination
+- Feed: articles by the users you follow
+- Favorites, with a stored `favoritesCount`
+- Comments: add, list, delete (author only)
+- Tags: every tag used by articles, most used first
+
+## API
+
+All routes start with `/api`. 🔒 needs a token; 🔓 works with or without one.
+
+| Method | Route | Auth |
+| --- | --- | --- |
+| `POST` | `/users` | |
+| `POST` | `/users/login` | |
+| `GET`, `PUT` | `/user` | 🔒 |
+| `GET` | `/profiles/:username` | 🔓 |
+| `POST`, `DELETE` | `/profiles/:username/follow` | 🔒 |
+| `GET` | `/articles?tag=&author=&favorited=&limit=&offset=` | 🔓 |
+| `GET` | `/articles/feed?limit=&offset=` | 🔒 |
+| `POST` | `/articles` | 🔒 |
+| `GET` | `/articles/:slug` | 🔓 |
+| `PUT`, `DELETE` | `/articles/:slug` | 🔒 author |
+| `POST`, `DELETE` | `/articles/:slug/favorite` | 🔒 |
+| `GET` | `/articles/:slug/comments` | 🔓 |
+| `POST` | `/articles/:slug/comments` | 🔒 |
+| `DELETE` | `/articles/:slug/comments/:id` | 🔒 author |
+| `GET` | `/tags` | |
+
+Errors follow the [RealWorld error spec](https://docs.realworld.show/specifications/backend/error-handling/): `{ "errors": { "field": ["message"] } }` with 401, 403, 404, 409 or 422.
 
 ## Getting started
 
+Requires Node.js 24 and PostgreSQL.
+
 ```bash
 npm install
+cp .env.example .env   # then fill in DB_PASSWORD and JWT_SECRET
+npm run db:migrate
+npm run db:seed        # optional demo data
 npm run start:dev
 ```
 
@@ -56,7 +89,40 @@ This starts PostgreSQL and the API; pending migrations run on startup.
 | --- | --- |
 | `npm run start:dev` | Start in watch mode |
 | `npm run build` | Compile to `dist/` |
-| `npm run db:seed` | Add demo users, tags and articles (password `password123`); safe to run again |
+| `npm run db:migrate` | Apply pending migrations |
+| `npm run db:revert` | Undo the last migration |
+| `npm run db:seed` | Add demo users and articles (password `password123`); safe to run again |
 | `npm run lint` | Lint the code |
 | `npm test` | Unit tests |
 | `npm run test:e2e` | End-to-end tests |
+
+## Official API tests
+
+The RealWorld project ships a [Hurl](https://hurl.dev/) suite that checks every endpoint, status code and error body. With the API running on port 3000:
+
+```bash
+git clone --depth 1 https://github.com/realworld-apps/realworld.git
+cd realworld/specs/api
+HOST=http://localhost:3000 ./run-api-tests-hurl.sh
+```
+
+The tests create their own users and articles, so run them against a database you don't mind filling.
+
+## Project structure
+
+```
+src/
+  article/     articles, feed, favorites
+  comment/     comments on articles
+  profile/     profiles and follows
+  tag/         tags, read from articles
+  user/        sign-up, login, current user, auth middleware and guard
+  config/      database settings for the app and the TypeORM CLI
+  migrations/  schema changes
+  pipes/       validation errors in the RealWorld format
+  seeds/       demo data
+```
+
+## License
+
+[MIT](LICENSE)

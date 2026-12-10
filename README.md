@@ -4,6 +4,8 @@ A backend for **Conduit**, a Medium-like blogging platform, built to the [RealWo
 
 It passes all 13 files of the official [RealWorld API test suite](https://github.com/realworld-apps/realworld/tree/main/specs/api/hurl).
 
+**Live API:** https://nestjs-realworld-api-s48s.onrender.com/api (try [`/api/articles`](https://nestjs-realworld-api-s48s.onrender.com/api/articles) or [`/api/tags`](https://nestjs-realworld-api-s48s.onrender.com/api/tags)). Hosted on Render's free plan with PostgreSQL on Neon: after a while without requests the server sleeps, and the first request can take up to a minute.
+
 Started as a learning project for the Udemy course *"NestJS: Building Real Project API From Scratch"*, then finished past the course: comments, the RealWorld error format, Docker and the official tests.
 
 ## Stack
@@ -14,6 +16,7 @@ Started as a learning project for the Udemy course *"NestJS: Building Real Proje
 - Validation with `class-validator`; errors in the RealWorld format
 - Vitest, oxlint, Prettier
 - Docker and Docker Compose
+- Deployed on [Render](https://render.com/) (Docker) with [Neon](https://neon.com/) PostgreSQL
 
 ## Features
 

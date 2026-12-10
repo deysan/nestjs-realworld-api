@@ -62,5 +62,6 @@
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
     "vitest": "^4.1.2"
-  }
+  },
+  "homepage": "https://nestjs-realworld-api-s48s.onrender.com/api"
 }

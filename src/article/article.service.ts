@@ -5,13 +5,8 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import slugify from 'slugify';
-import {
-  DataSource,
-  DeleteResult,
-  In,
-  Repository,
-  SelectQueryBuilder,
-} from 'typeorm';
+import { DataSource, In, Repository, SelectQueryBuilder } from 'typeorm';
+import { errorsBody } from '../errors.js';
 import { ProfileService } from '../profile/profile.service.js';
 import { UserEntity } from '../user/user.entity.js';
 import { ArticleEntity } from './article.entity.js';
@@ -167,25 +162,22 @@ export class ArticleService {
     });
 
     if (!article) {
-      throw new NotFoundException('Article not found');
+      throw new NotFoundException(errorsBody('article', 'not found'));
     }
 
     return article;
   }
 
-  async deleteArticle(
-    slug: string,
-    currentUserId: number,
-  ): Promise<DeleteResult> {
+  async deleteArticle(slug: string, currentUserId: number): Promise<void> {
     // 404 when there is no such article; also loads its author for the check.
     const article = await this.findBySlug(slug);
 
     if (article.author.id !== currentUserId) {
       // Signed in, but not the author: 403, not 401.
-      throw new ForbiddenException('You are not an author');
+      throw new ForbiddenException(errorsBody('article', 'forbidden'));
     }
 
-    return await this.articleRepository.delete({ slug });
+    await this.articleRepository.delete({ slug });
   }
 
   async updateArticle(
@@ -197,7 +189,7 @@ export class ArticleService {
     const article = await this.findBySlug(slug);
 
     if (article.author.id !== currentUserId) {
-      throw new ForbiddenException('You are not an author');
+      throw new ForbiddenException(errorsBody('article', 'forbidden'));
     }
 
     // The DTO instance has every declared field as an own property, unsent ones

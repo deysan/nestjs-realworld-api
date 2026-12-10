@@ -6,7 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ArticleService } from '../article/article.service.js';
-import type { ErrorsResponse } from '../pipes/validationExceptionFactory.js';
+import { errorsBody } from '../errors.js';
 import { ProfileService } from '../profile/profile.service.js';
 import { UserEntity } from '../user/user.entity.js';
 import { CommentEntity } from './comment.entity.js';
@@ -91,16 +91,12 @@ export class CommentService {
     });
 
     if (!comment) {
-      throw new NotFoundException({
-        errors: { comment: ['not found'] },
-      } satisfies ErrorsResponse);
+      throw new NotFoundException(errorsBody('comment', 'not found'));
     }
 
     // Only the comment's author can delete it: 403, not 401.
     if (comment.author.id !== currentUserId) {
-      throw new ForbiddenException({
-        errors: { comment: ['forbidden'] },
-      } satisfies ErrorsResponse);
+      throw new ForbiddenException(errorsBody('comment', 'forbidden'));
     }
 
     await this.commentRepository.delete({ id: comment.id });

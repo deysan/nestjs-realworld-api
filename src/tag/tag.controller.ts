@@ -7,9 +7,6 @@ export class TagController {
 
   @Get()
   async findAll(): Promise<{ tags: string[] }> {
-    const tags = await this.tagService.findAll();
-    return {
-      tags: tags.map((tag) => tag.name),
-    };
+    return { tags: await this.tagService.findAll() };
   }
 }

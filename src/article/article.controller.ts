@@ -3,13 +3,14 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Post,
   Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { DeleteResult } from 'typeorm';
 import { User } from '../user/decorators/user.decorator.js';
 import { AuthGuard } from '../user/guards/auth.guard.js';
 import { UserEntity } from '../user/user.entity.js';
@@ -75,13 +76,15 @@ export class ArticleController {
     );
   }
 
+  // 204 No Content: nothing to send back after a delete.
   @Delete(':slug')
   @UseGuards(AuthGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
   async deleteArticle(
     @User('id') currentUserId: number,
     @Param('slug') slug: string,
-  ): Promise<DeleteResult> {
-    return await this.articleService.deleteArticle(slug, currentUserId);
+  ): Promise<void> {
+    await this.articleService.deleteArticle(slug, currentUserId);
   }
 
   @Put(':slug')
@@ -102,8 +105,10 @@ export class ArticleController {
     );
   }
 
+  // Liking creates no new resource, so 200 instead of POST's default 201.
   @Post(':slug/favorite')
   @UseGuards(AuthGuard)
+  @HttpCode(HttpStatus.OK)
   async favoriteArticle(
     @User('id') currentUserId: number,
     @Param('slug') slug: string,

@@ -18,3 +18,11 @@ export class CreateUserDto {
   @MinLength(PASSWORD_MIN_LENGTH)
   readonly password: string;
 }
+
+/**
+ * Request body of POST /users: { "user": { ... } }. Only for the API docs: the controller reads
+ * @Body('user'), and the validation runs on CreateUserDto.
+ */
+export class CreateUserBody {
+  user: CreateUserDto;
+}

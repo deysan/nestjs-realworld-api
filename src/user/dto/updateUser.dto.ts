@@ -36,3 +36,11 @@ export class UpdateUserDto {
   @IsString()
   readonly image?: string | null;
 }
+
+/**
+ * Request body of PUT /user: { "user": { ... } }. Only for the API docs: the controller reads
+ * @Body('user'), and the validation runs on UpdateUserDto.
+ */
+export class UpdateUserBody {
+  user: UpdateUserDto;
+}

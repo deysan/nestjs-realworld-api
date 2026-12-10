@@ -25,3 +25,11 @@ export class UpdateArticleDto {
   @IsString({ each: true })
   readonly tagList?: string[];
 }
+
+/**
+ * Request body of PUT /articles/:slug: { "article": { ... } }. Only for the API docs: the controller reads
+ * @Body('article'), and the validation runs on UpdateArticleDto.
+ */
+export class UpdateArticleBody {
+  article: UpdateArticleDto;
+}

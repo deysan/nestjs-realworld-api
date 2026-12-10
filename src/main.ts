@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
+import { setupSwagger } from './config/swagger.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -20,6 +21,8 @@ async function bootstrap() {
 
   // Close DB connections cleanly when the host (Docker, Render) stops the app.
   app.enableShutdownHooks();
+
+  setupSwagger(app);
 
   await app.listen(config.get<string>('PORT') ?? 3000);
 }

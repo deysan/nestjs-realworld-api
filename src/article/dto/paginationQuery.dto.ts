@@ -5,12 +5,14 @@ import { IsInt, IsOptional, Min } from 'class-validator';
 export class PaginationQueryDto {
   // Query values always arrive as strings; @Type turns "10" into 10
   // before @IsInt checks it.
+  /** How many articles to return, default 20. */
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
   readonly limit?: number;
 
+  /** How many articles to skip, default 0. */
   @IsOptional()
   @Type(() => Number)
   @IsInt()

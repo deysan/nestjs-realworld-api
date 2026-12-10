@@ -8,11 +8,18 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiAuth,
+  ApiNotFound,
+  ApiOptionalAuth,
+} from '../config/swagger.decorators.js';
 import { User } from '../user/decorators/user.decorator.js';
 import { AuthGuard } from '../user/guards/auth.guard.js';
 import { ProfileService } from './profile.service.js';
-import type { ProfileResponse } from './types/profileResponse.interface.js';
+import { ProfileResponse } from './types/profileResponse.interface.js';
 
+@ApiTags('Profiles')
 @Controller('profiles')
 export class ProfileController {
   constructor(private readonly profileService: ProfileService) {}
@@ -20,6 +27,9 @@ export class ProfileController {
   // Public: the token is optional. With it, "following" shows whether
   // the current user follows this one.
   @Get(':username')
+  @ApiOperation({ summary: 'Get a profile' })
+  @ApiOptionalAuth()
+  @ApiNotFound('profile')
   async getProfile(
     @User('id') currentUserId: number | null,
     @Param('username') username: string,
@@ -31,6 +41,9 @@ export class ProfileController {
   @Post(':username/follow')
   @UseGuards(AuthGuard)
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Follow a user' })
+  @ApiAuth()
+  @ApiNotFound('profile')
   async followProfile(
     @User('id') currentUserId: number,
     @Param('username') username: string,
@@ -40,6 +53,9 @@ export class ProfileController {
 
   @Delete(':username/follow')
   @UseGuards(AuthGuard)
+  @ApiOperation({ summary: 'Unfollow a user' })
+  @ApiAuth()
+  @ApiNotFound('profile')
   async unfollowProfile(
     @User('id') currentUserId: number,
     @Param('username') username: string,

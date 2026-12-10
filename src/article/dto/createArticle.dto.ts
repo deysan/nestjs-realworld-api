@@ -18,3 +18,11 @@ export class CreateArticleDto {
   @IsString({ each: true })
   readonly tagList?: string[];
 }
+
+/**
+ * Request body of POST /articles: { "article": { ... } }. Only for the API docs: the controller reads
+ * @Body('article'), and the validation runs on CreateArticleDto.
+ */
+export class CreateArticleBody {
+  article: CreateArticleDto;
+}

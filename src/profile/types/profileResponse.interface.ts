@@ -1,5 +1,5 @@
-import type { Profile } from './profile.type.js';
+import { Profile } from './profile.type.js';
 
-export interface ProfileResponse {
+export class ProfileResponse {
   profile: Profile;
 }

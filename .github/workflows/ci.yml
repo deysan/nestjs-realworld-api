@@ -1,0 +1,135 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A new push to the same branch or PR cancels the run that is still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+  # The official Hurl image, 8.1.0, pinned by digest. A container, not the
+  # .deb: the .deb needs libxml2, which Ubuntu 26.04 runners no longer have
+  # under that name.
+  HURL_IMAGE: ghcr.io/orange-opensource/hurl:8.1.0@sha256:f8aed33658ba793ed53c5a5b2e57cadd9ec9322c8b56c550652c1f4cbaa241c5
+  # Commit of realworld-apps/realworld whose official API tests we run.
+  # Pinned, so a change upstream never breaks CI without a change here.
+  REALWORLD_SPECS_REF: 4248dbe042138a357578c15a655a38c12abba353
+
+jobs:
+  test:
+    name: Lint, build and test
+    runs-on: ubuntu-latest
+
+    # A throwaway Postgres for e2e and API tests. The same settings go to the
+    # app below as DB_* variables.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: realworld
+          POSTGRES_PASSWORD: realworld
+          POSTGRES_DB: realworld
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U realworld -d realworld"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_USERNAME: realworld
+      DB_PASSWORD: realworld
+      DB_NAME: realworld
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else
+      PORT: 3000
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      # Also runs the @nestjs/swagger CLI plugin, as on Render.
+      - name: Build
+        run: npm run build
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Apply migrations
+        run: npm run db:migrate:prod
+
+      - name: E2E tests
+        run: npm run test:e2e
+
+      - name: Start the API
+        run: |
+          node dist/main.js > app.log 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -sf http://localhost:3000/api/tags > /dev/null && exit 0
+            sleep 1
+          done
+          echo "The API did not start in 30 s"
+          cat app.log
+          exit 1
+
+      - name: Get the official RealWorld API tests
+        uses: actions/checkout@v7
+        with:
+          repository: realworld-apps/realworld
+          ref: ${{ env.REALWORLD_SPECS_REF }}
+          path: realworld
+          sparse-checkout: specs/api/hurl
+          persist-credentials: false
+
+      - name: Official RealWorld API tests (Hurl)
+        # --network host: the container reaches the API on the runner's localhost.
+        run: |
+          docker run --rm --network host \
+            -v "$PWD/realworld/specs/api/hurl:/specs:ro" \
+            "$HURL_IMAGE" \
+            --test --jobs 1 \
+            --variable host=http://localhost:3000 \
+            --variable uid="${GITHUB_RUN_ID}${GITHUB_RUN_ATTEMPT}" \
+            /specs/
+
+      - name: API log
+        if: failure()
+        run: cat app.log || true
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      # The same Dockerfile Render builds; not pushed anywhere.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

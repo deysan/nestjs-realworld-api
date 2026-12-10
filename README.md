@@ -1,5 +1,7 @@
 # NestJS RealWorld API
 
+[![CI](https://github.com/deysan/nestjs-realworld-api/actions/workflows/ci.yml/badge.svg)](https://github.com/deysan/nestjs-realworld-api/actions/workflows/ci.yml)
+
 A backend for **Conduit**, a Medium-like blogging platform, built to the [RealWorld](https://docs.realworld.show/) spec with NestJS, TypeORM and PostgreSQL. Any RealWorld frontend can run on top of it.
 
 It passes all 13 files of the official [RealWorld API test suite](https://github.com/realworld-apps/realworld/tree/main/specs/api/hurl).
@@ -17,6 +19,7 @@ Started as a learning project for the Udemy course *"NestJS: Building Real Proje
 - Vitest, oxlint, Prettier
 - OpenAPI docs with Swagger UI (`@nestjs/swagger` and its CLI plugin)
 - Docker and Docker Compose
+- GitHub Actions: lint, build, unit and e2e tests, the official API tests and a Docker build on every push and pull request
 - Deployed on [Render](https://render.com/) (Docker) with [Neon](https://neon.com/) PostgreSQL
 
 ## Features
@@ -99,6 +102,7 @@ This starts PostgreSQL and the API; pending migrations run on startup.
 | `npm run db:revert` | Undo the last migration |
 | `npm run db:seed` | Add demo users and articles (password `password123`); safe to run again |
 | `npm run lint` | Lint the code |
+| `npm run format:check` | Check formatting with Prettier |
 | `npm test` | Unit tests |
 | `npm run test:e2e` | End-to-end tests |
 
@@ -112,7 +116,7 @@ cd realworld/specs/api
 HOST=http://localhost:3000 ./run-api-tests-hurl.sh
 ```
 
-The tests create their own users and articles, so run them against a database you don't mind filling.
+The tests create their own users and articles, so run them against a database you don't mind filling. CI runs the same suite on every push, against a fresh Postgres.
 
 ## Project structure
 

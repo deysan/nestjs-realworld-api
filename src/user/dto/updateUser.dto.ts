@@ -1,28 +1,38 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MinLength,
+} from 'class-validator';
+import { IsOmittable } from '../../pipes/isOmittable.decorator.js';
+import { PASSWORD_MIN_LENGTH } from './createUser.dto.js';
 
 // Every field is optional: the client sends only what it wants to change.
 export class UpdateUserDto {
-  @IsOptional()
+  // Required columns: may be left out, but null is rejected (422).
+  @IsOmittable()
   @IsNotEmpty()
   @IsEmail()
   readonly email?: string;
 
-  @IsOptional()
+  @IsOmittable()
   @IsString()
   @IsNotEmpty()
   readonly username?: string;
 
-  @IsOptional()
+  @IsOmittable()
   @IsString()
   @IsNotEmpty()
+  @MinLength(PASSWORD_MIN_LENGTH)
   readonly password?: string;
 
-  // An empty string clears bio or image.
+  // Nullable columns: null or "" clears them (the service stores null).
   @IsOptional()
   @IsString()
-  readonly bio?: string;
+  readonly bio?: string | null;
 
   @IsOptional()
   @IsString()
-  readonly image?: string;
+  readonly image?: string | null;
 }

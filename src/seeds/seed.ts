@@ -1,15 +1,14 @@
 import dataSource from '../config/data-source.js';
 import { ArticleEntity } from '../article/article.entity.js';
-import { TagEntity } from '../tag/tag.entity.js';
 import { UserEntity } from '../user/user.entity.js';
 
 /**
- * Fills a local database with fake data: users, tags, articles, favorites.
+ * Fills a local database with fake data: users, articles with their tags, favorites.
  *
  * Run: npm run db:seed (after npm run db:migrate).
  *
  * Unlike the course, this is not a migration and never drops anything:
- * it only adds what is missing (users by email, tags by name, articles by
+ * it only adds what is missing (users by email, articles by
  * slug), so running it twice changes nothing.
  */
 
@@ -27,17 +26,15 @@ const users = [
     username: 'bob_demo',
     email: 'bob@seed.test',
     bio: 'Frontend developer who likes dragons.',
-    image: '',
+    image: null,
   },
   {
     username: 'carol_demo',
     email: 'carol@seed.test',
-    bio: '',
-    image: '',
+    bio: null,
+    image: null,
   },
 ];
-
-const tags = ['nestjs', 'typescript', 'postgres', 'dragons', 'testing'];
 
 // Fixed slugs (no random suffix) so the script can tell what is already there.
 const articles = [
@@ -103,7 +100,6 @@ async function seed(): Promise<void> {
     // One transaction: if anything fails, nothing half-seeded stays behind.
     await dataSource.transaction(async (manager) => {
       const userRepository = manager.getRepository(UserEntity);
-      const tagRepository = manager.getRepository(TagEntity);
       const articleRepository = manager.getRepository(ArticleEntity);
 
       const usersByName = new Map<string, UserEntity>();
@@ -126,13 +122,6 @@ async function seed(): Promise<void> {
           console.log(`+ user ${user.username}`);
         }
         usersByName.set(user.username, user);
-      }
-
-      for (const name of tags) {
-        if (!(await tagRepository.existsBy({ name }))) {
-          await tagRepository.save(tagRepository.create({ name }));
-          console.log(`+ tag ${name}`);
-        }
       }
 
       for (const { author, favoritedBy, daysAgo, ...data } of articles) {

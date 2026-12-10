@@ -25,11 +25,14 @@ export class UserEntity {
   @Column({ unique: true })
   username: string;
 
-  @Column({ default: '' })
-  bio: string;
+  // null until the user fills them in: the spec sends null, not "".
+  // type is set explicitly: with `string | null` TypeScript emits Object
+  // into decorator metadata, and TypeORM can't map that to a column type.
+  @Column({ type: 'varchar', nullable: true, default: null })
+  bio: string | null;
 
-  @Column({ default: '' })
-  image: string;
+  @Column({ type: 'varchar', nullable: true, default: null })
+  image: string | null;
 
   // Never loaded by default: a query has to ask for the hash explicitly.
   @Column({ select: false })

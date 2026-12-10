@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { errorsBody } from '../errors.js';
 import type { ErrorsResponse } from '../pipes/validationExceptionFactory.js';
 import { UserEntity } from '../user/user.entity.js';
 import { FollowEntity } from './follow.entity.js';
@@ -75,7 +76,7 @@ export class ProfileService {
   private async findByUsername(username: string): Promise<UserEntity> {
     const user = await this.userRepository.findOneBy({ username });
     if (!user) {
-      throw new NotFoundException('Profile does not exist');
+      throw new NotFoundException(errorsBody('profile', 'not found'));
     }
     return user;
   }

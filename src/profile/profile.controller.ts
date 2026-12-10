@@ -2,6 +2,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Post,
   UseGuards,
@@ -25,8 +27,10 @@ export class ProfileController {
     return await this.profileService.getProfile(currentUserId, username);
   }
 
+  // Following creates no new resource, so 200 instead of POST's default 201.
   @Post(':username/follow')
   @UseGuards(AuthGuard)
+  @HttpCode(HttpStatus.OK)
   async followProfile(
     @User('id') currentUserId: number,
     @Param('username') username: string,

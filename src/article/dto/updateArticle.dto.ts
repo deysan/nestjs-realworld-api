@@ -1,24 +1,26 @@
-import { IsArray, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsNotEmpty, IsString } from 'class-validator';
+import { IsOmittable } from '../../pipes/isOmittable.decorator.js';
 
 // Every field is optional: the client sends only what it wants to change.
+// null is rejected (422): these columns are NOT NULL.
 // No slug here: the article is picked by the slug in the URL.
 export class UpdateArticleDto {
-  @IsOptional()
+  @IsOmittable()
   @IsString()
   @IsNotEmpty()
   readonly title?: string;
 
-  @IsOptional()
+  @IsOmittable()
   @IsString()
   @IsNotEmpty()
   readonly description?: string;
 
-  @IsOptional()
+  @IsOmittable()
   @IsString()
   @IsNotEmpty()
   readonly body?: string;
 
-  @IsOptional()
+  @IsOmittable()
   @IsArray()
   @IsString({ each: true })
   readonly tagList?: string[];

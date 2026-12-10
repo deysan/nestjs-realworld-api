@@ -1,12 +1,14 @@
 import { compare, hash } from 'bcrypt';
 import {
+  ConflictException,
   Injectable,
   NotFoundException,
-  UnprocessableEntityException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, Not, QueryFailedError, Repository } from 'typeorm';
+import { errorsBody } from '../errors.js';
 import type { ErrorsResponse } from '../pipes/validationExceptionFactory.js';
 import { CreateUserDto } from './dto/createUser.dto.js';
 import { LoginUserDto } from './dto/loginUser.dto.js';
@@ -18,9 +20,9 @@ import { PASSWORD_SALT_ROUNDS, UserEntity } from './user.entity.js';
 // Postgres error code for a unique constraint violation.
 const UNIQUE_VIOLATION_CODE = '23505';
 
-const INVALID_CREDENTIALS: ErrorsResponse = {
-  errors: { 'email or password': ['is invalid'] },
-};
+// Wrong email or password: 401, and one message for both, so nobody can
+// tell which emails are registered.
+const INVALID_CREDENTIALS = errorsBody('credentials', 'invalid');
 
 @Injectable()
 export class UserService {
@@ -48,7 +50,7 @@ export class UserService {
       .getOne();
 
     if (!user) {
-      throw new UnprocessableEntityException(INVALID_CREDENTIALS);
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
 
     const isPasswordCorrect = await compare(
@@ -58,7 +60,7 @@ export class UserService {
 
     if (!isPasswordCorrect) {
       // Same message as for an unknown email, so nobody can tell which emails exist.
-      throw new UnprocessableEntityException(INVALID_CREDENTIALS);
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
 
     return user;
@@ -71,7 +73,7 @@ export class UserService {
     const user = await this.findById(userId);
     if (!user) {
       // The user was deleted after AuthMiddleware loaded it.
-      throw new NotFoundException('User not found');
+      throw new NotFoundException(errorsBody('user', 'not found'));
     }
 
     await this.ensureEmailAndUsernameAreFree(updateUserDto, userId);
@@ -84,6 +86,9 @@ export class UserService {
       Object.entries(fields).filter(([, value]) => value !== undefined),
     );
     Object.assign(user, sentFields);
+    // "" clears bio or image: stored as null, as the spec answers.
+    if (user.bio === '') user.bio = null;
+    if (user.image === '') user.image = null;
     if (password) {
       // @BeforeInsert only runs on sign-up, so a new password is hashed here.
       user.password = await hash(password, PASSWORD_SALT_ROUNDS);
@@ -103,16 +108,17 @@ export class UserService {
         (error.driverError as { code?: string }).code === UNIQUE_VIOLATION_CODE
       ) {
         // The driver error doesn't say which column clashed, so both are named.
-        throw new UnprocessableEntityException({
-          errors: { 'email or username': ['has already been taken'] },
-        } satisfies ErrorsResponse);
+        throw new ConflictException(
+          errorsBody('email or username', 'has already been taken'),
+        );
       }
       throw error;
     }
   }
 
   /**
-   * Throws 422 when another user already has this email or username.
+   * Throws 409 Conflict when another user already has this email or username:
+   * the request is valid, it clashes with data that is already stored.
    * Fields that are not given are not checked; exceptUserId skips the user
    * who is updating their own profile.
    */
@@ -141,9 +147,7 @@ export class UserService {
       errors.username = ['has already been taken'];
     }
     if (Object.keys(errors).length > 0) {
-      throw new UnprocessableEntityException({
-        errors,
-      } satisfies ErrorsResponse);
+      throw new ConflictException({ errors } satisfies ErrorsResponse);
     }
   }
 
